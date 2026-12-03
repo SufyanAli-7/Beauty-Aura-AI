@@ -108,6 +108,16 @@ Agent skills are linked in `.agents/skills` and `~/.gemini/config/skills`:
 
 ## Recent Session Change Log
 
+### [2026-12-03] - Upgrade Next.js from 16.4.4 to 16.5.0 (Security Advisory)
+- **Reason:** Installed Next.js `16.4.4` was affected by a published security advisory.
+- **Changes Applied:**
+  - Updated `next` and `eslint-config-next` from `16.4.4` to `16.5.0` in `package.json` and `package-lock.json`.
+  - Set `experimental.agentUpgrade` to `"security"` in `next.config.ts` while preserving existing configuration.
+- **Verification:**
+  - `npx next --version` confirmed `Next.js v16.5.0`.
+  - `npx tsc --noEmit` passed with 0 errors.
+  - `npm run build` (`next build`) succeeded across all 27 routes.
+
 ### [2026-11-07] - Fix Production Google OAuth Redirect URL Allowlist
 - **User Request:** "in a production google say login nae hoo rha https://m5294326.ap-southeast.insforge.app/api/auth/oauth/google?prompt=select_account&redirect_uri=https%3A%2F%2Fm5294326.insforge.site%2Fauth%2Fcallback&code_challenge=... 400 (Bad Request)"
 - **Root Cause:**
