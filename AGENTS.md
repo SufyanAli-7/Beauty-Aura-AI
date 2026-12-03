@@ -21,48 +21,22 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ---
 
 <!-- INSFORGE:START -->
-## InsForge Backend
+## InsForge backend
 
-This project uses [InsForge](https://insforge.dev): an all-in-one, open-source Postgres-based backend (BaaS) providing managed Postgres, authentication, storage, edge functions, realtime, and an AI model gateway.
+This project uses [InsForge](https://insforge.dev): an all-in-one, open-source Postgres-based backend (BaaS) that gives this app a database, authentication, file storage, edge functions, realtime, an AI model gateway, and payments through one platform.
 
-- **Project Name:** `aI-virtual-try-on`
-- **Project ID:** `c3b7f0a5-3f2d-41bc-b8ca-374ee69b6572`
-- **App Key:** `m5294326`
-- **Region:** `ap-southeast`
-- **OSS Host / API Base:** `https://m5294326.ap-southeast.insforge.app`
-- **CLI Commands:** Always use `npx -y @insforge/cli <command>` (do not rely on global binaries).
-- **Credentials:**
-  - Client app reads from `.env.local` (`NEXT_PUBLIC_INSFORGE_URL`, `NEXT_PUBLIC_INSFORGE_ANON_KEY`).
-  - CLI reads `.insforge/project.json`.
-  - Admin API key (`ik_...`) is server-only. Never expose in public env or client bundles.
+- **Project:** **Beauty Aura AI** (API base `https://uv9t4un5.ap-southeast.insforge.app`)
+- **Skills:** these InsForge skills are installed for supported coding agents. Reach for them before implementing any InsForge feature instead of guessing the API:
+  - `insforge`: app code with the `@insforge/sdk` client (database CRUD, auth, storage, edge functions, realtime, AI, email, and Stripe payments).
+  - `insforge-cli`: backend and infrastructure via the `insforge` CLI (projects, SQL, migrations, RLS policies, storage buckets, functions, secrets, payment setup, schedules, deploys).
+  - `insforge-debug`: diagnosing failures (SDK/HTTP errors, RLS denials, auth and OAuth issues) and running security or performance audits.
+  - `insforge-integrations`: wiring external auth providers (Clerk, Auth0, WorkOS, Better Auth, etc.) for JWT-based RLS, or the OKX x402 payment facilitator.
+  - `find-skills`: discovering additional skills on demand.
+- **Credentials:** app code reads keys from `.env.local`; the CLI reads `.insforge/project.json`. Never hardcode or commit keys.
 
-### Installed InsForge Skills
-Agent skills are linked in `.agents/skills` and `~/.gemini/config/skills`:
-- `insforge`: App code with `@insforge/sdk` (Database CRUD, auth, storage uploads, AI gateway, payments).
-- `insforge-cli`: Infrastructure management (migrations, RLS policies, storage buckets, functions, secrets, cron jobs).
-- `insforge-debug`: Diagnostics, log inspections, auth/RLS troubleshooting, and security audits.
-- `insforge-integrations`: External auth providers (Clerk, Auth0, Better Auth) and payment facilitators.
-- `find-skills`: Discovering additional agent skills on demand.
+Key patterns:
 
-### Current Backend State
-- **Database:** Postgres:
-  - `public.users` table with `credits INTEGER NOT NULL DEFAULT 50`, `plan TEXT NOT NULL DEFAULT 'free'`, `subscription_status TEXT NOT NULL DEFAULT 'active'`, `stripe_customer_id`, `stripe_subscription_id`, `plan_period_end`.
-  - `public.billing_transactions` table with RLS recording transaction history, credits allotted, and Stripe references.
-  - `public.transformations` table with RLS.
-  - `public.handle_new_user()` trigger allocating 50 credits and free plan on signup.
-  - `public.deduct_user_credits(amount)` atomic deduction function.
-  - `public.fulfill_subscription_payment(user_id, plan, session_id, invoice_id, customer_id, subscription_id, amount, credits)` atomic idempotent subscription fulfillment RPC.
-  - `payments.webhook_events` trigger `trigger_stripe_subscription_webhook` handling `invoice.paid`, `checkout.session.completed`, `customer.subscription.deleted`, and `customer.subscription.updated`.
-- **Payments:** InSForge Stripe test integration (`acct_1RTgETGStzBzliwj`, webhook configured):
-  - Basic Plan ($9.99/mo, 450 credits): `price_1UYlACGStzBzliwjjlyNVT1a` (Product `prod_VZuzUCevluXqit`).
-  - Pro Plan ($24.99/mo, 1,000 credits): `price_1UYlAiGStzBzliwj6mr56dFh` (Product `prod_VZv051BNMfYJTT`).
-  - Free Plan: $0/mo, 50 complimentary credits on signup.
-- **Storage:** S3-compatible object storage (`generated-images` public bucket configured for source uploads and permanent 4K beauty transformations).
-- **Auth:** OAuth (Google, GitHub) + Email/Password verification enabled (code method OTP).
-- **Functions:** 0 edge functions deployed yet.
-
-### Key InsForge Code Patterns
-- Database inserts take an array: `insforge.database.from('table').insert([{ ... }])`.
+- Database inserts take an array: `insert([{ ... }])`.
 - Reference users with `auth.users(id)`; use `auth.uid()` in RLS policies.
 - For storage uploads, persist both the returned `url` and `key`.
 <!-- INSFORGE:END -->
@@ -107,6 +81,21 @@ Agent skills are linked in `.agents/skills` and `~/.gemini/config/skills`:
 ---
 
 ## Recent Session Change Log
+
+### [2026-12-03] - Fix Beauty AI Studio Sample Image 404 / Download Error
+- **Root Cause:** `app/api/beauty/generate/route.ts` returned `getPublicStorageUrl(SAMPLE_STORAGE_MAP[input])` without checking or uploading the sample files to the new `generated-images` bucket (`uv9t4un5.ap-southeast`), causing YouCam MCP to fail with `404` / `error_download_image`.
+- **Fix Applied:**
+  - Added `ensureLocalFileInStorage()` in `app/api/beauty/generate/route.ts` to verify via `HEAD` and automatically upload missing sample images from `public/` to InsForge Storage (`generated-images`).
+  - Updated fallback `BASE_STORAGE_URL` to `https://uv9t4un5.ap-southeast.insforge.app`.
+
+### [2026-12-03] - Connect New InsForge Backend Project (`uv9t4un5.ap-southeast`)
+- **Reason:** User deleted the old InsForge project (`m5294326`) and created a new InsForge project (`76a00701-8963-4503-95af-abd1b784fa56`).
+- **Actions Taken:**
+  - Authenticated `@insforge/cli` and linked project `"Beauty Aura AI"` (`uv9t4un5.ap-southeast`, `.insforge/project.json`).
+  - Created `.env.local` with the new `NEXT_PUBLIC_INSFORGE_URL`, `NEXT_PUBLIC_INSFORGE_ANON_KEY`, and `INSFORGE_API_KEY` (preserving Stripe, YouCam, and App URL settings).
+  - Applied all 4 SQL migrations in `migrations/` via `npx -y @insforge/cli db migrations up --all`.
+  - Created public storage bucket `generated-images` via `npx -y @insforge/cli storage create-bucket generated-images --public`.
+  - Updated `insforge.toml` with `https://uv9t4un5.insforge.site` redirect URLs and applied via `npx -y @insforge/cli config apply --auto-approve`.
 
 ### [2026-12-03] - Upgrade Next.js from 16.4.4 to 16.5.0 (Security Advisory)
 - **Reason:** Installed Next.js `16.4.4` was affected by a published security advisory.
@@ -1825,6 +1814,14 @@ Continue the current user request without reporting immediately. Routine debuggi
 
 Retain qualifying friction even if it is later fixed or worked around; record the final outcome during the reporting pass.
 
-Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
+Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

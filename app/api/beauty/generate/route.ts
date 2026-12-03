@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getInsforgeAdmin } from "@/lib/insforge";
 import { callYouCamMCP } from "@/lib/youcam-client";
+import fs from "fs";
+import path from "path";
 
 // Mapping of sample paths to InSForge storage keys
 const SAMPLE_STORAGE_MAP: Record<string, string> = {
@@ -24,7 +26,7 @@ const SAMPLE_STORAGE_MAP: Record<string, string> = {
 const BUCKET_NAME = "generated-images";
 const BASE_STORAGE_URL =
   process.env.NEXT_PUBLIC_INSFORGE_URL ||
-  "https://m5294326.ap-southeast.insforge.app";
+  "https://uv9t4un5.ap-southeast.insforge.app";
 
 function getPublicStorageUrl(key: string): string {
   return `${BASE_STORAGE_URL}/api/storage/buckets/${BUCKET_NAME}/objects/${encodeURIComponent(
@@ -33,8 +35,54 @@ function getPublicStorageUrl(key: string): string {
 }
 
 /**
+ * Ensures a local public/ image exists in InsForge public storage so YouCam MCP can fetch it.
+ */
+async function ensureLocalFileInStorage(
+  localPath: string,
+  storageKey: string,
+  admin: ReturnType<typeof getInsforgeAdmin>
+): Promise<string> {
+  const publicUrl = getPublicStorageUrl(storageKey);
+
+  try {
+    const headRes = await fetch(publicUrl, { method: "HEAD" });
+    if (headRes.ok) {
+      return publicUrl;
+    }
+  } catch {
+    // Proceed to upload if HEAD check fails
+  }
+
+  const localRelative = localPath.replace(/^\/+/, "");
+  const localFilePath = path.join(process.cwd(), "public", localRelative);
+
+  if (fs.existsSync(localFilePath)) {
+    const fileBuffer = fs.readFileSync(localFilePath);
+    const ext = path.extname(localFilePath).slice(1).toLowerCase() || "png";
+    const mimeType =
+      ext === "png"
+        ? "image/png"
+        : ext === "webp"
+        ? "image/webp"
+        : "image/jpeg";
+
+    const blob = new Blob([fileBuffer], { type: mimeType });
+    const { error: uploadErr } = await admin.storage
+      .from(BUCKET_NAME)
+      .upload(storageKey, blob);
+
+    if (uploadErr) {
+      console.error(`Failed to upload sample image ${storageKey}:`, uploadErr);
+      throw new Error("Failed to store sample photo in cloud storage.");
+    }
+  }
+
+  return publicUrl;
+}
+
+/**
  * Ensures an image has a publicly accessible URL.
- * If given a data URI (base64 from user upload), uploads it to InSForge storage.
+ * If given a data URI (base64 from user upload) or local sample path, uploads it to InSForge storage.
  */
 async function resolveToPublicUrl(
   input: string,
@@ -44,7 +92,7 @@ async function resolveToPublicUrl(
 ): Promise<string> {
   // If it's one of our predefined sample images
   if (SAMPLE_STORAGE_MAP[input]) {
-    return getPublicStorageUrl(SAMPLE_STORAGE_MAP[input]);
+    return ensureLocalFileInStorage(input, SAMPLE_STORAGE_MAP[input], admin);
   }
 
   // If already an absolute HTTP/HTTPS URL
@@ -76,8 +124,14 @@ async function resolveToPublicUrl(
     }
   }
 
+  // If any other local relative file path from public folder
+  if (input.startsWith("/")) {
+    const cleanKey = `beauty-assets/${input.slice(1).replace(/\//g, "-")}`;
+    return ensureLocalFileInStorage(input, cleanKey, admin);
+  }
+
   // Fallback default sample
-  return getPublicStorageUrl("samples/girl1.png");
+  return ensureLocalFileInStorage("/normal-headshot/girl1.png", "samples/girl1.png", admin);
 }
 
 export async function POST(req: NextRequest) {
