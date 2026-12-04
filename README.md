@@ -5,19 +5,19 @@
   # BeautyAura.ai
   ### Next-Gen AI Virtual Try-On, Beauty, Hair, Skin & Creative Photo Studio
 
-  [![Live Production](https://img.shields.io/badge/Live%20Demo-m5294326.insforge.site-FF5500?style=for-the-badge&logo=vercel&logoColor=white)](https://m5294326.insforge.site)
-  [![Next.js](https://img.shields.io/badge/Next.js-16.4.4-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
+  [![Next.js](https://img.shields.io/badge/Next.js-16.5.0-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
   [![React](https://img.shields.io/badge/React-19.3.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
   [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4.0-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
   [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-  [![InsForge BaaS](https://img.shields.io/badge/Backend-InsForge%20Postgres-0066FF?style=for-the-badge&logo=postgresql&logoColor=white)](https://insforge.dev)
+  [![Supabase](https://img.shields.io/badge/Backend-Supabase%20Postgres-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
   [![Stripe](https://img.shields.io/badge/Payments-Stripe%20Subscriptions-635BFF?style=for-the-badge&logo=stripe&logoColor=white)](https://stripe.com)
+  [![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com)
 
   <p align="center">
-    <b>BeautyAura.ai</b> is a high-performance, studio-grade AI imaging suite designed for fashion brands, creators, digital models, and e-commerce platforms. Built on Next.js 16 (App Router & Turbopack), InsForge BaaS (Postgres + RLS + S3 Storage), and YouCam's streamable MCP neural engines.
+    <b>BeautyAura.ai</b> is a high-performance, studio-grade AI imaging suite designed for fashion brands, creators, digital models, and e-commerce platforms. Built on Next.js 16 (App Router & Turbopack), Supabase (Postgres + RLS + Storage + Auth), and YouCam's streamable MCP neural engines.
   </p>
 
-  [Explore Live App](https://m5294326.insforge.site) • [Features](#-core-ai-studios) • [Architecture](#-architecture--tech-stack) • [Quickstart](#-quickstart--local-development) • [Environment Setup](#-environment-variables) • [Deployments](#-deployment)
+  [Features](#-core-ai-studios) • [Architecture](#-architecture--tech-stack) • [Quickstart](#-quickstart--local-development) • [Environment Setup](#-environment-variables) • [Deployments](#-deployment)
 
 </div>
 
@@ -36,7 +36,7 @@ BeautyAura is organized into 5 dedicated, full-featured creative studios:
 ### 1. 💄 AI Beauty Studio (`/dashboard/beauty`)
 * **AI Look Virtual Try-On:** Instant full-glam makeover patterns with realistic lip textures, eye shadow, and complexion harmony.
 * **AI Makeup Transfer:** Extract and apply makeup style from any reference editorial look onto the target portrait.
-* **AI Nails Virtual Try-On:** Automatic hand-segmentation and virtual nail polish color and finish transfer.
+* **AI Eye Color Try-On:** Realistic iris color and lens pattern virtual try-on.
 
 ### 2. 👗 AI Fashion Studio (`/dashboard/fashion`)
 * **Virtual Clothes Try-On:** Photorealistic apparel try-on preserving fabric drape, lighting, and garment texture.
@@ -67,15 +67,15 @@ BeautyAura is organized into 5 dedicated, full-featured creative studios:
 
 * **Real-Time Before / After Split Slider:** Interactive split viewport enabling pixel-level comparison between original and transformed imagery.
 * **Ultra-HD 4K Canvas Export:** Zero-compression downloads ready for digital ads, print media, and social platforms.
-* **Proactive JWT Session Keep-Alive:** Advanced auth synchronization (`lib/auth-context.tsx`) that automatically refreshes short-lived tokens on tab focus, window visibility changes, and continuous background heartbeat intervals.
-* **Zero-Flash Route Protection (`proxy.ts`):** High-speed Next.js 16 proxy/middleware verifying tokens and 7-day session cookies to prevent login flashes and redirect loops.
+* **Proactive JWT Session Keep-Alive:** Advanced auth synchronization (`lib/auth-context.tsx`) powered by `@supabase/ssr` that refreshes sessions on tab focus, window visibility changes, and background intervals.
+* **Zero-Flash Route Protection (`proxy.ts`):** High-speed Next.js 16 proxy/middleware verifying Supabase session cookies to prevent login flashes and redirect loops.
 * **Stripe Subscription Billing & Customer Portal:**
   * Free Creator Tier (50 free credits on registration).
-  * Basic Plan ($9.99/mo, 450 credits).
-  * Pro Plan ($24.99/mo, 1,000 credits).
+  * Basic Plan (\$9.99/mo, 450 credits).
+  * Pro Plan (\$24.99/mo, 1,000 credits).
   * Self-service Stripe Customer Portal for 1-click plan upgrades, cancellations, and tax invoice receipts.
-* **Idempotent Webhook Processing & Auto-Cancellation:** Backend PostgreSQL RPC and API safeguards that eliminate double-crediting and automatically cancel older parallel subscriptions when users upgrade.
-* **Automatic Cloud Storage Ingestion:** Every generated asset is automatically resolved and stored in InsForge Object Storage (`generated-images` public bucket) with persistent history tracking in `public.transformations`.
+* **Idempotent Billing Fulfillment & Auto-Cancellation:** Backend PostgreSQL RPC (`fulfill_subscription_payment`) and Stripe REST API safeguards that eliminate double-crediting and cancel older parallel subscriptions when users upgrade.
+* **Automatic Cloud Storage Ingestion:** Every generated asset and sample asset is automatically resolved and stored in Supabase Storage (`generated-images` public bucket) with persistent history tracking in `public.transformations`.
 
 ---
 
@@ -85,9 +85,9 @@ BeautyAura is organized into 5 dedicated, full-featured creative studios:
 flowchart TD
     Client["Next.js 16 Frontend (React 19 + Tailwind v4)"]
     Proxy["Proxy Engine / Middleware (proxy.ts)"]
-    Auth["InsForge Auth (OAuth + Email OTP)"]
-    DB[("InsForge Postgres Database (RLS + Triggers)")]
-    Storage[("InsForge S3 Storage (generated-images)")]
+    Auth["Supabase Auth (OAuth + Email Verification Links)"]
+    DB[("Supabase Postgres Database (RLS + Triggers)")]
+    Storage[("Supabase Storage (generated-images)")]
     MCP["YouCam MCP Servers (Beauty, Fashion, Creators)"]
     Stripe["Stripe Billing & Customer Portal"]
 
@@ -103,62 +103,64 @@ flowchart TD
 
 | Layer | Technology | Details |
 |---|---|---|
-| **Frontend Framework** | [Next.js 16.4.4](https://nextjs.org/) | App Router, Turbopack, Partial Prerendering |
-| **UI Library** | [React 19.3.0](https://react.dev/) | React Server Components, Server Actions |
+| **Frontend Framework** | [Next.js 16.5.0](https://nextjs.org/) | App Router, Turbopack, Cache Components |
+| **UI Library** | [React 19.3.0](https://react.dev/) | React Server Components, Client Studios |
 | **Styling** | [Tailwind CSS v4](https://tailwindcss.com/) | Modern CSS variable styling, utility-first |
 | **Component Kit** | [shadcn/ui](https://ui.shadcn.com/) | Base UI, Lucide React Icons |
-| **Backend as a Service** | [InsForge](https://insforge.dev/) | Managed PostgreSQL, Row-Level Security, Storage, Auth |
+| **Backend as a Service** | [Supabase](https://supabase.com/) | Managed PostgreSQL, Row-Level Security, Storage, Auth |
 | **AI Integration** | Streamable JSON-RPC | YouCam Beauty, Fashion & Creators MCP Servers |
-| **Payments** | [Stripe](https://stripe.com/) | Subscriptions, Checkout Sessions, Webhooks |
-| **Hosting & CDN** | InsForge Hosting / Vercel | Global edge network with SSL & custom domains |
+| **Payments** | [Stripe](https://stripe.com/) | Subscriptions, Checkout Sessions, Customer Portal |
+| **Hosting & CDN** | [Vercel](https://vercel.com/) | Global edge network with SSL & `vercel.json` function config |
 
 ---
 
 ## 📂 Project Structure
 
 ```text
-ai-virtual-try-on/
+Beauty-Aura-AI/
 ├── app/
 │   ├── api/
-│   │   ├── auth/session/route.ts      # Secure session cookie manager
-│   │   ├── beauty/generate/route.ts   # Beauty MCP endpoint + S3 caching
-│   │   ├── billing/sync/route.ts      # Stripe instant fulfillment & deduplication
-│   │   ├── extras/generate/route.ts   # Creators MCP endpoint (Inpainting/Cutout)
-│   │   ├── fashion/generate/route.ts  # Fashion MCP endpoint (Clothes/Bags/Shoes)
-│   │   ├── hair-beard/generate/route.ts # Hair & Beard MCP endpoint
-│   │   ├── skin-face/generate/route.ts# Skin, Face & Body MCP endpoint
-│   │   └── user/credits/route.ts      # User balance query endpoint
-│   ├── auth/callback/page.tsx         # OAuth callback handler
+│   │   ├── auth/session/route.ts       # Secure session cookie manager
+│   │   ├── beauty/generate/route.ts    # Beauty MCP endpoint + Supabase storage caching
+│   │   ├── billing/checkout/route.ts   # Stripe Checkout session creator
+│   │   ├── billing/portal/route.ts     # Stripe Customer Portal session creator
+│   │   ├── billing/sync/route.ts       # Stripe instant fulfillment & deduplication
+│   │   ├── extras/generate/route.ts    # Creators MCP endpoint (Inpainting/Cutout)
+│   │   ├── fashion/generate/route.ts   # Fashion MCP endpoint (Clothes/Bags/Shoes)
+│   │   ├── hair-beard/generate/route.ts# Hair & Beard MCP endpoint
+│   │   ├── skin-face/generate/route.ts # Skin, Face & Body MCP endpoint
+│   │   └── user/credits/route.ts       # User balance query endpoint
+│   ├── auth/callback/page.tsx          # PKCE OAuth & email link callback handler
 │   ├── dashboard/
-│   │   ├── beauty/page.tsx            # AI Beauty Studio View
-│   │   ├── billing/page.tsx           # Billing Studio & Stripe Portal
-│   │   ├── extras/page.tsx            # AI Extras Studio View
-│   │   ├── fashion/page.tsx           # AI Fashion Studio View
-│   │   ├── hair-beard/page.tsx        # AI Hair & Beard Studio View
-│   │   ├── projects/page.tsx          # My Transformations History View
-│   │   └── skin-face/page.tsx         # AI Skin & Body Studio View
-│   ├── favicon.ico                    # Multi-resolution brand ICO
-│   ├── globals.css                    # Tailwind CSS v4 directives & theme
-│   ├── icon.png                       # 32x32 Favicon PNG
-│   ├── apple-icon.png                 # 180x180 Apple Touch Icon
-│   ├── layout.tsx                     # Root Layout with AuthProvider & metadata
-│   ├── not-found.tsx                  # Custom luxury 404 error page
-│   └── page.tsx                       # Landing page with interactive hero & pricing
+│   │   ├── beauty/page.tsx             # AI Beauty Studio View
+│   │   ├── billing/page.tsx            # Billing Studio & Stripe Portal
+│   │   ├── extras/page.tsx             # AI Extras Studio View
+│   │   ├── fashion/page.tsx            # AI Fashion Studio View
+│   │   ├── hair-beard/page.tsx         # AI Hair & Beard Studio View
+│   │   ├── projects/page.tsx           # My Transformations History View
+│   │   └── skin-face/page.tsx          # AI Skin & Body Studio View
+│   ├── forgot-password/page.tsx        # Password reset link request page
+│   ├── reset-password/page.tsx         # Password update page (via recovery link)
+│   ├── sign-in/page.tsx                # Sign in page
+│   ├── sign-up/page.tsx                # Sign up & email verification link page
+│   ├── layout.tsx                      # Root Layout with AuthProvider & metadata
+│   ├── not-found.tsx                   # Custom luxury 404 error page
+│   └── page.tsx                        # Landing page with interactive hero & pricing
 ├── components/
-│   ├── dashboard/                     # Sidebar, top navigation, studio viewports
-│   ├── landing/                       # Hero, studios showcase, comparison, pricing
-│   └── ui/                            # Buttons, sliders, dialogs, badges, cards
+│   ├── dashboard/                      # Sidebar, top navigation, studio viewports
+│   ├── landing/                        # Hero, studios showcase, comparison, pricing
+│   └── ui/                             # Buttons, sliders, dialogs, badges, cards
 ├── lib/
-│   ├── auth-context.tsx               # React Auth Context & session keep-alive
-│   ├── auth-cookies.ts                # Client/server session cookie sync
-│   ├── insforge.ts                    # InsForge SDK client initialization
-│   ├── utils.ts                       # Classnames merge & helpers
-│   └── youcam-client.ts               # Streamable HTTP JSON-RPC MCP Client
-├── migrations/                        # SQL schema migrations & RLS policies
-├── public/                            # Static brand assets & sample imagery
-├── .env.example                       # Documented environment variables template
-├── proxy.ts                           # Next.js 16 route protection engine
-└── tsconfig.json                      # TypeScript configuration
+│   ├── auth-context.tsx                # React Auth Context & session keep-alive
+│   ├── auth-cookies.ts                 # Client/server session cookie sync
+│   ├── supabase.ts                     # Supabase browser & server-admin clients
+│   ├── utils.ts                        # Classnames merge & helpers
+│   └── youcam-client.ts                # Streamable HTTP JSON-RPC MCP Client
+├── public/                             # Static brand assets & sample imagery
+├── .env.example                        # Documented environment variables template
+├── proxy.ts                            # Next.js 16 route protection engine
+├── vercel.json                         # Vercel serverless function duration config
+└── tsconfig.json                       # TypeScript configuration
 ```
 
 ---
@@ -168,13 +170,13 @@ ai-virtual-try-on/
 ### Prerequisites
 * **Node.js**: `v20.x` or `v22.x` (Recommended)
 * **Package Manager**: `npm`, `pnpm`, or `yarn`
-* **InsForge Account**: [InsForge Dashboard](https://insforge.dev)
+* **Supabase Project**: [Supabase Dashboard](https://supabase.com/dashboard)
 * **Stripe Test Account**: [Stripe Dashboard](https://dashboard.stripe.com)
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/your-username/ai-virtual-try-on.git
-cd ai-virtual-try-on
+git clone https://github.com/SufyanAli-7/Beauty-Aura-AI.git
+cd Beauty-Aura-AI
 ```
 
 ### 2. Install Dependencies
@@ -197,6 +199,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### 5. Verify TypeScript & Production Build
 ```bash
+npx tsc --noEmit
 npm run build
 ```
 
@@ -206,9 +209,9 @@ npm run build
 
 | Variable | Description | Required | Scope |
 |---|---|---|---|
-| `NEXT_PUBLIC_INSFORGE_URL` | InsForge project API URL (e.g. `https://m5294326.ap-southeast.insforge.app`) | **Yes** | Client & Server |
-| `NEXT_PUBLIC_INSFORGE_ANON_KEY` | InsForge Public Anonymous API Key | **Yes** | Client & Server |
-| `INSFORGE_API_KEY` | InsForge Admin API Key (`ik_...`) with full backend privileges | **Yes** | Server Only |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project API URL (e.g. `https://<ref>.supabase.co`) | **Yes** | Client & Server |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase Publishable (`sb_publishable_...`) or Anon Key | **Yes** | Client & Server |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` / Secret Key for server API routes | **Yes** | Server Only |
 | `STRIPE_TEST_SECRET_KEY` | Stripe Secret Key (`sk_test_...` or `sk_live_...`) | **Yes** | Server Only |
 | `NEXT_YOUCAM_API_KEY` | YouCam AI Engine MCP API Key | **Yes** | Server Only |
 | `NEXT_YOUCAM_SECRET_KEY` | YouCam RSA Secret Key for MCP handshake | **Yes** | Server Only |
@@ -218,40 +221,26 @@ npm run build
 
 ## 🗄 Database & Backend Configuration
 
-This project relies on **InsForge BaaS** with automated Row-Level Security (RLS):
+This project uses **Supabase** with PostgreSQL Row-Level Security (RLS):
 
-* **`public.users`**: Contains user plan status, balance (`credits`), and Stripe customer IDs.
+* **`public.users`**: Stores user plan status, balance (`credits`), and Stripe customer/subscription IDs (auto-populated via `handle_new_user()` trigger on `auth.users`).
 * **`public.transformations`**: Stores all past AI transformations with source image, output image URL, tool name, and metadata.
-* **`public.billing_transactions`**: Append-only transaction ledger recording purchases, credits added, and Stripe session/invoice references.
-* **`public.deduct_user_credits(amount)`**: Atomic PostgreSQL stored procedure to deduct user credits safely during generation.
-* **`public.fulfill_subscription_payment(...)`**: Idempotent subscription fulfillment RPC preventing duplicate allotments.
+* **`public.billing_transactions`**: Transaction ledger recording purchases, credits added, and Stripe session/invoice references.
+* **`public.deduct_user_credits(amount)`** & **`public.get_user_credits()`**: `SECURITY INVOKER` RPC functions respecting user RLS.
+* **`public.fulfill_subscription_payment(...)`**: Idempotent subscription fulfillment RPC (`service_role` only) preventing duplicate allotments.
+* **Storage Bucket (`generated-images`)**: Publicly readable bucket with authenticated upload/update policies.
 
 ---
 
 ## 🌐 Deployment
 
-### Deploying to InsForge Hosting (Production)
+### Deploying to Vercel (Production)
 
-BeautyAura can be deployed in seconds using the official InsForge CLI:
-
-```bash
-# 1. Verify project context
-npx -y @insforge/cli current
-
-# 2. Configure encrypted environment secrets on InsForge
-npx -y @insforge/cli deployments env set NEXT_PUBLIC_INSFORGE_URL "https://your-project.insforge.app"
-npx -y @insforge/cli deployments env set NEXT_PUBLIC_INSFORGE_ANON_KEY "anon_..."
-npx -y @insforge/cli deployments env set INSFORGE_API_KEY "ik_..."
-npx -y @insforge/cli deployments env set STRIPE_TEST_SECRET_KEY "sk_..."
-npx -y @insforge/cli deployments env set NEXT_YOUCAM_API_KEY "sk-..."
-npx -y @insforge/cli deployments env set NEXT_YOUCAM_SECRET_KEY "..."
-
-# 3. Deploy the application
-npx -y @insforge/cli deployments deploy .
-```
-
-The CLI builds the project in the cloud and outputs the live SSL-secured production URL:
-**[https://m5294326.insforge.site](https://m5294326.insforge.site)**
+1. Push your repository to GitHub (`main` branch).
+2. Import the project in [Vercel](https://vercel.com/new).
+3. Add all environment variables from `.env.example` into Vercel **Project Settings → Environment Variables** (set `NEXT_PUBLIC_APP_URL` to your `https://<your-app>.vercel.app` URL).
+4. `vercel.json` is pre-configured with `maxDuration: 60` for `app/api/**/generate/route.ts` so long-running YouCam AI generations do not time out.
+5. After deploying, add `https://<your-app>.vercel.app/**` to **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**.
 
 ---
 
