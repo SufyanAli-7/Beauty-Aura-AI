@@ -22,18 +22,15 @@ function isTokenValid(token?: string): boolean {
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  const accessToken = request.cookies.get("insforge_access_token")?.value;
-  const hasSessionCookie = request.cookies.get("insforge_has_session")?.value === "true";
-  const refreshToken = request.cookies.get("insforge_refresh_token")?.value;
+  const accessToken = request.cookies.get("supabase_access_token")?.value;
+  const hasSessionCookie = request.cookies.get("supabase_has_session")?.value === "true";
+  const hasSupabaseSsrCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token") && Boolean(c.value));
 
-  // Validate active session:
-  // A user is authenticated if they have a non-expired access token, a refresh token,
-  // or an active 7-day session cookie (in which case the client SDK refreshes the access token).
   const hasValidAccessToken = accessToken ? isTokenValid(accessToken) : false;
   const isAuthenticated = Boolean(
-    hasValidAccessToken ||
-    hasSessionCookie ||
-    refreshToken
+    hasValidAccessToken || hasSessionCookie || hasSupabaseSsrCookie
   );
 
   const isDashboardRoute = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
@@ -45,7 +42,6 @@ export function proxy(request: NextRequest) {
     pathname === "/forgot-password" ||
     pathname === "/reset-password";
 
-  // 1. Handling URL aliases: /login and /register
   if (pathname === "/login") {
     if (isAuthenticated) {
       return NextResponse.redirect(new URL("/dashboard", request.url));
@@ -64,8 +60,6 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  // 2. Protect /dashboard and all /dashboard/* routes:
-  // When user is NOT logged in, block access and redirect to /sign-in
   if (isDashboardRoute) {
     if (!isAuthenticated) {
       const signInUrl = new URL("/sign-in", request.url);
@@ -75,8 +69,6 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 3. Protect auth routes (/sign-in, /sign-up):
-  // When user IS already logged in, redirect to /dashboard
   if (isAuthRoute) {
     if (isAuthenticated) {
       return NextResponse.redirect(new URL("/dashboard", request.url));

@@ -19,7 +19,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { insforge } from "@/lib/insforge";
+import { supabase } from "@/lib/supabase";
 
 interface TransformationRecord {
   id: string;
@@ -64,7 +64,7 @@ export default function DashboardPage() {
     async function loadRecent() {
       if (!user?.id) return;
       try {
-        const { data, error } = await insforge.database
+        const { data, error } = await supabase
           .from("transformations")
           .select("*")
           .eq("user_id", user.id)

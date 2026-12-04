@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
     const maxAge = 60 * 60 * 24 * 7; // 7 days
 
     if (accessToken && typeof accessToken === "string") {
-      response.cookies.set("insforge_access_token", accessToken, {
+      response.cookies.set("supabase_access_token", accessToken, {
         path: "/",
         maxAge,
         sameSite: "lax",
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    response.cookies.set("insforge_has_session", "true", {
+    response.cookies.set("supabase_has_session", "true", {
       path: "/",
       maxAge,
       sameSite: "lax",
@@ -41,7 +41,7 @@ export async function DELETE() {
     const response = NextResponse.json({ success: true });
     const isProd = process.env.NODE_ENV === "production";
 
-    response.cookies.set("insforge_access_token", "", {
+    response.cookies.set("supabase_access_token", "", {
       path: "/",
       maxAge: 0,
       sameSite: "lax",
@@ -49,7 +49,7 @@ export async function DELETE() {
       httpOnly: false,
     });
 
-    response.cookies.set("insforge_has_session", "", {
+    response.cookies.set("supabase_has_session", "", {
       path: "/",
       maxAge: 0,
       sameSite: "lax",
@@ -67,10 +67,9 @@ export async function DELETE() {
 }
 
 export async function GET(req: NextRequest) {
-  const hasToken = req.cookies.has("insforge_access_token");
-  const hasSession = req.cookies.has("insforge_has_session");
+  const hasToken = req.cookies.has("supabase_access_token");
+  const hasSession = req.cookies.has("supabase_has_session");
   return NextResponse.json({
     authenticated: Boolean(hasToken || hasSession),
   });
 }
-

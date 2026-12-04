@@ -23,7 +23,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { insforge } from "@/lib/insforge";
 import { CoolLoader } from "@/components/ui/cool-loader";
 
 // Stripe Price IDs in InSForge test environment
@@ -145,33 +144,29 @@ function BillingContent() {
 
     try {
       const origin = window.location.origin;
-      const idempotencyKey = `user:${user.id}:${planKey}:${Date.now()}`;
-
-      const { data, error } = await insforge.payments.stripe.createCheckoutSession("test", {
-        mode: "subscription",
-        lineItems: [{ priceId, quantity: 1 }],
-        successUrl: `${origin}/dashboard/billing?session_id={CHECKOUT_SESSION_ID}&success=true&plan=${planKey}`,
-        cancelUrl: `${origin}/dashboard/billing?canceled=true`,
-        subject: { type: "user", id: user.id },
-        customerEmail: user.email || undefined,
-        metadata: {
-          plan: planKey,
-          user_id: user.id,
-        },
-        idempotencyKey,
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          priceId,
+          planKey,
+          userId: user.id,
+          email: user.email || undefined,
+          origin,
+        }),
       });
+      const data = await res.json();
 
-      if (error) {
-        console.error("Stripe Checkout Error:", error);
+      if (!res.ok || !data.success) {
         setErrorMessage(
-          error.message || "Failed to initialize Stripe checkout session. Please try again."
+          data.error || "Failed to initialize Stripe checkout session. Please try again."
         );
         setLoadingPlan(null);
         return;
       }
 
-      if (data?.checkoutSession?.url) {
-        window.location.assign(data.checkoutSession.url);
+      if (data.url) {
+        window.location.assign(data.url);
       } else {
         throw new Error("Stripe checkout URL was not returned.");
       }
@@ -198,26 +193,24 @@ function BillingContent() {
 
     try {
       const origin = window.location.origin;
-      const { data, error } = await insforge.payments.stripe.createCustomerPortalSession("test", {
-        subject: { type: "user", id: user.id },
-        returnUrl: `${origin}/dashboard/billing`,
+      const res = await fetch("/api/billing/portal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.id,
+          returnUrl: `${origin}/dashboard/billing`,
+        }),
       });
+      const data = await res.json();
 
-      if (error) {
-        console.error("Customer Portal Error:", error);
-        if ((error as any).statusCode === 404 || error.message?.includes("not found")) {
-          setErrorMessage(
-            "No active Stripe subscription or customer record found yet. Please subscribe to a paid plan first to manage billing details."
-          );
-        } else {
-          setErrorMessage(error.message || "Could not open Stripe Billing Portal.");
-        }
+      if (!res.ok || !data.success) {
+        setErrorMessage(data.error || "Could not open Stripe Billing Portal.");
         setPortalLoading(false);
         return;
       }
 
-      if (data?.customerPortalSession?.url) {
-        window.location.assign(data.customerPortalSession.url);
+      if (data.url) {
+        window.location.assign(data.url);
       } else {
         throw new Error("Stripe Customer Portal URL was not returned.");
       }

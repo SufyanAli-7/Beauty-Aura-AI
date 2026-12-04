@@ -1,18 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getInsforgeAdmin } from "@/lib/insforge";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { callYouCamMCP } from "@/lib/youcam-client";
 import fs from "fs";
 import path from "path";
 
 const BUCKET_NAME = "generated-images";
 const BASE_STORAGE_URL =
-  process.env.NEXT_PUBLIC_INSFORGE_URL ||
-  "https://m5294326.ap-southeast.insforge.app";
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  "https://pktzkovgxrttyjvaasrj.supabase.co";
 
 function getPublicStorageUrl(key: string): string {
-  return `${BASE_STORAGE_URL}/api/storage/buckets/${BUCKET_NAME}/objects/${encodeURIComponent(
-    key
-  )}`;
+  const safeKey = key.split("/").map(encodeURIComponent).join("/");
+  return `${BASE_STORAGE_URL}/storage/v1/object/public/${BUCKET_NAME}/${safeKey}`;
 }
 
 /**
@@ -25,7 +24,7 @@ async function resolveToPublicUrl(
   input: string,
   userId: string,
   prefix: string,
-  admin: ReturnType<typeof getInsforgeAdmin>
+  admin: ReturnType<typeof getSupabaseAdmin>
 ): Promise<string> {
   // If already an absolute HTTP/HTTPS URL
   if (input.startsWith("http://") || input.startsWith("https://")) {
@@ -45,7 +44,7 @@ async function resolveToPublicUrl(
       const blob = new Blob([buffer], { type: mimeType });
       const { error: uploadErr } = await admin.storage
         .from(BUCKET_NAME)
-        .upload(key, blob);
+        .upload(key, blob, { contentType: mimeType, upsert: true });
 
       if (uploadErr) {
         console.error("Failed to upload base64 image to storage:", uploadErr);
@@ -76,7 +75,7 @@ async function resolveToPublicUrl(
         const blob = new Blob([fileBuffer], { type: mimeType });
 
         // Upload to bucket so YouCam can fetch it
-        await admin.storage.from(BUCKET_NAME).upload(cleanKey, blob);
+        await admin.storage.from(BUCKET_NAME).upload(cleanKey, blob, { contentType: mimeType, upsert: true });
         return getPublicStorageUrl(cleanKey);
       }
     } catch (e) {
@@ -107,7 +106,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const admin = getInsforgeAdmin();
+    const admin = getSupabaseAdmin();
 
     // 1. Check user credit balance (5 credits required per generation)
     const REQUIRED_CREDITS = 5;
@@ -116,7 +115,7 @@ export async function POST(req: NextRequest) {
     let userRecord: any = null;
 
     if (userId && isUUID.test(userId)) {
-      const { data, error: userError } = await admin.database
+      const { data, error: userError } = await admin
         .from("users")
         .select("id, credits, email, name")
         .eq("id", userId)
@@ -130,7 +129,7 @@ export async function POST(req: NextRequest) {
 
     if (!userRecord) {
       // Fallback to active user with sufficient credits in database so preview/demo works seamlessly
-      const { data: fallbackUser } = await admin.database
+      const { data: fallbackUser } = await admin
         .from("users")
         .select("id, credits, email, name")
         .gte("credits", REQUIRED_CREDITS)
@@ -142,7 +141,7 @@ export async function POST(req: NextRequest) {
         userRecord = fallbackUser;
         targetUserId = fallbackUser.id;
       } else {
-        const { data: anyUser } = await admin.database
+        const { data: anyUser } = await admin
           .from("users")
           .select("id, credits, email, name")
           .order("created_at", { ascending: false })
@@ -314,7 +313,7 @@ export async function POST(req: NextRequest) {
 
           const { error: storeErr } = await admin.storage
             .from(BUCKET_NAME)
-            .upload(storageKey, imageBlob);
+            .upload(storageKey, imageBlob, { contentType: "image/jpeg", upsert: true });
 
           if (!storeErr) {
             permanentInsforgeUrl = getPublicStorageUrl(storageKey);
@@ -327,13 +326,13 @@ export async function POST(req: NextRequest) {
 
     // 5. Deduct 5 credits from the user's account
     const newCredits = Math.max(0, currentCredits - REQUIRED_CREDITS);
-    await admin.database
+    await admin
       .from("users")
       .update({ credits: newCredits, updated_at: new Date().toISOString() })
       .eq("id", targetUserId);
 
     // 6. Insert transformation record into database
-    const { data: transformation, error: dbErr } = await admin.database
+    const { data: transformation, error: dbErr } = await admin
       .from("transformations")
       .insert([
         {

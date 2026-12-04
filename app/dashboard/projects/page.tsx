@@ -24,7 +24,7 @@ import {
   Pause,
 } from "lucide-react";
 import { useAuth, isJwtExpiringSoon } from "@/lib/auth-context";
-import { insforge } from "@/lib/insforge";
+import { supabase } from "@/lib/supabase";
 
 interface TransformationItem {
   id: string;
@@ -241,13 +241,13 @@ export default function ProjectsPage() {
     try {
       setLoading(true);
 
-      // Verify token is fresh before querying database
-      const currentToken = (insforge.auth as any)?.tokenManager?.getAccessToken?.();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const currentToken = sessionData?.session?.access_token;
       if (currentToken && isJwtExpiringSoon(currentToken, 120)) {
-        await insforge.auth.refreshSession().catch(() => {});
+        await supabase.auth.refreshSession().catch(() => {});
       }
 
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("transformations")
         .select("*")
         .eq("user_id", user.id)
@@ -270,7 +270,7 @@ export default function ProjectsPage() {
   const handleDelete = async (id: string) => {
     try {
       const realId = id.includes("-stage-") ? id.split("-stage-")[0] : id;
-      await insforge.database.from("transformations").delete().eq("id", realId);
+      await supabase.from("transformations").delete().eq("id", realId);
       setTransformations((prev) => prev.filter((item) => item.id !== realId));
       if (selectedItem?.id === id || selectedItem?.id === realId) {
         setSelectedItem(null);

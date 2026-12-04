@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getInsforgeAdmin } from "@/lib/insforge";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,8 +13,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const admin = getInsforgeAdmin();
-    const { data: user, error } = await admin.database
+    const admin = getSupabaseAdmin();
+    const { data: user, error } = await admin
       .from("users")
       .select("credits")
       .eq("id", userId)

@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getInsforgeAdmin } from "@/lib/insforge";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
-const STRIPE_SECRET_KEY =
-  process.env.STRIPE_TEST_SECRET_KEY ||
-  "";
+const STRIPE_SECRET_KEY = process.env.STRIPE_TEST_SECRET_KEY || "";
 
 /**
  * Sync endpoint to verify checkout completion, allot credits immediately upon return,
@@ -11,7 +9,7 @@ const STRIPE_SECRET_KEY =
  */
 export async function POST(req: NextRequest) {
   try {
-    const admin = getInsforgeAdmin();
+    const admin = getSupabaseAdmin();
     const body = await req.json();
     const { sessionId, plan, userId } = body;
 
@@ -22,48 +20,50 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Determine plan specifics
     const targetPlan = plan === "pro" ? "pro" : "basic";
     const creditsToAdd = targetPlan === "pro" ? 1000 : 450;
     const amountStr = targetPlan === "pro" ? "$24.99" : "$9.99";
 
-    // 1. Fetch current user from database to inspect existing subscription
-    const { data: existingUser } = await admin.database
+    const { data: existingUser } = await admin
       .from("users")
       .select("id, stripe_subscription_id, plan, subscription_status")
       .eq("id", userId)
       .maybeSingle();
 
-    // 2. If sessionId provided, look up checkout session details from payments.stripe_checkout_sessions
     let customerId: string | null = null;
     let subscriptionId: string | null = null;
     let invoiceId: string | null = null;
 
-    if (sessionId) {
-      const { data: sessionRow } = await admin.database
-        .from("payments.stripe_checkout_sessions" as any)
-        .select("*")
-        .eq("checkout_session_id", sessionId)
-        .maybeSingle();
-
-      if (sessionRow) {
-        customerId = sessionRow.customer_id || null;
-        subscriptionId = sessionRow.subscription_id || null;
-        invoiceId = sessionRow.raw?.invoice || null;
+    if (sessionId && STRIPE_SECRET_KEY) {
+      try {
+        const sessionRes = await fetch(
+          `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
+          {
+            headers: {
+              Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
+            },
+          }
+        );
+        if (sessionRes.ok) {
+          const sessionData = await sessionRes.json();
+          customerId = typeof sessionData.customer === "string" ? sessionData.customer : null;
+          subscriptionId =
+            typeof sessionData.subscription === "string" ? sessionData.subscription : null;
+          invoiceId = typeof sessionData.invoice === "string" ? sessionData.invoice : null;
+        }
+      } catch (stripeErr) {
+        console.warn("Failed to retrieve Stripe checkout session:", stripeErr);
       }
     }
 
-    // 3. Prevent duplicate subscriptions: If user had an older active subscription in Stripe, cancel it
     if (
       existingUser?.stripe_subscription_id &&
       subscriptionId &&
-      existingUser.stripe_subscription_id !== subscriptionId
+      existingUser.stripe_subscription_id !== subscriptionId &&
+      STRIPE_SECRET_KEY
     ) {
       try {
-        console.log(
-          `Canceling previous Stripe subscription ${existingUser.stripe_subscription_id} after upgrade to ${subscriptionId}...`
-        );
-        const cancelRes = await fetch(
+        await fetch(
           `https://api.stripe.com/v1/subscriptions/${existingUser.stripe_subscription_id}`,
           {
             method: "DELETE",
@@ -72,15 +72,12 @@ export async function POST(req: NextRequest) {
             },
           }
         );
-        const cancelData = await cancelRes.json();
-        console.log(`Previous Stripe subscription canceled status: ${cancelData.status}`);
       } catch (cancelErr) {
         console.warn("Failed to cancel previous Stripe subscription:", cancelErr);
       }
     }
 
-    // 4. Call idempotent fulfillment RPC function with BOTH session_id and invoice_id
-    const { data: fulfillmentResult, error: rpcError } = await admin.database.rpc(
+    const { data: fulfillmentResult, error: rpcError } = await admin.rpc(
       "fulfill_subscription_payment",
       {
         p_user_id: userId,
@@ -102,10 +99,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5. Fetch latest user state
-    const { data: updatedUser } = await admin.database
+    const { data: updatedUser } = await admin
       .from("users")
-      .select("id, email, credits, plan, subscription_status, plan_period_end, stripe_customer_id, stripe_subscription_id")
+      .select(
+        "id, email, credits, plan, subscription_status, plan_period_end, stripe_customer_id, stripe_subscription_id"
+      )
       .eq("id", userId)
       .maybeSingle();
 
@@ -135,12 +133,13 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const admin = getInsforgeAdmin();
+    const admin = getSupabaseAdmin();
 
-    // 1. Fetch user subscription state
-    const { data: user, error: userErr } = await admin.database
+    const { data: user, error: userErr } = await admin
       .from("users")
-      .select("id, email, name, credits, plan, subscription_status, stripe_customer_id, stripe_subscription_id, plan_period_end")
+      .select(
+        "id, email, name, credits, plan, subscription_status, stripe_customer_id, stripe_subscription_id, plan_period_end"
+      )
       .eq("id", userId)
       .maybeSingle();
 
@@ -151,8 +150,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // 2. Fetch billing transaction history
-    const { data: transactions } = await admin.database
+    const { data: transactions } = await admin
       .from("billing_transactions")
       .select("*")
       .eq("user_id", userId)

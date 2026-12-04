@@ -82,6 +82,22 @@ Key patterns:
 
 ## Recent Session Change Log
 
+### [2026-12-04] - Migrate Backend from InsForge to Supabase (`pktzkovgxrttyjvaasrj`)
+- **Reason:** InsForge hosted service wind-down (Free plan ending Dec 7, 2026; hosting ended Dec 1, 2026).
+- **Database & Storage Applied (via Supabase MCP):**
+  - Applied migration `init_beauty_aura_schema` and `switch_credit_rpcs_to_security_invoker` on Supabase project `pktzkovgxrttyjvaasrj` (`ap-northeast-1`).
+  - Created `public.users`, `public.transformations`, `public.billing_transactions` with RLS policies (`TO authenticated`, `(SELECT auth.uid())`), `handle_new_user()` trigger on `auth.users` (`raw_user_meta_data`), `deduct_user_credits`, `get_user_credits`, and `fulfill_subscription_payment` RPCs.
+  - Created public storage bucket `generated-images` with public read and authenticated upload/update policies.
+  - Verified `get_advisors` (`security`) returned 0 findings.
+- **Dependencies & Config:**
+  - Installed `@supabase/supabase-js` and `@supabase/ssr`.
+  - Updated `.env.local` and `.env.example` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+- **Codebase Migrated:**
+  - Created `lib/supabase.ts` (`supabase` browser client + `getSupabaseAdmin()`).
+  - Updated `lib/auth-cookies.ts`, `app/api/auth/session/route.ts`, `proxy.ts`, `lib/auth-context.tsx`, `app/auth/callback/page.tsx`, and `app/reset-password/page.tsx`.
+  - Updated `app/dashboard/page.tsx`, `app/dashboard/projects/page.tsx`, `app/dashboard/billing/page.tsx`.
+  - Created `app/api/billing/checkout/route.ts` and `app/api/billing/portal/route.ts` (direct Stripe REST API) and migrated `app/api/billing/sync/route.ts`, `app/api/user/credits/route.ts`, and all 5 AI studio routes (`beauty`, `fashion`, `hair-beard`, `skin-face`, `extras`).
+
 ### [2026-12-03] - Fix Beauty AI Studio Sample Image 404 / Download Error
 - **Root Cause:** `app/api/beauty/generate/route.ts` returned `getPublicStorageUrl(SAMPLE_STORAGE_MAP[input])` without checking or uploading the sample files to the new `generated-images` bucket (`uv9t4un5.ap-southeast`), causing YouCam MCP to fail with `404` / `error_download_image`.
 - **Fix Applied:**

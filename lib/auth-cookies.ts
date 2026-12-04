@@ -1,9 +1,9 @@
-export const AUTH_ACCESS_TOKEN_COOKIE = "insforge_access_token";
-export const AUTH_SESSION_COOKIE = "insforge_has_session";
+export const AUTH_ACCESS_TOKEN_COOKIE = "supabase_access_token";
+export const AUTH_SESSION_COOKIE = "supabase_has_session";
 
 /**
  * Synchronizes authentication cookies on the client and notifies the server-side session route.
- * When logged in: sets insforge_access_token and insforge_has_session cookies (7-day expiration).
+ * When logged in: sets supabase_access_token and supabase_has_session cookies (7-day expiration).
  * When logged out: clears both cookies immediately.
  */
 export function syncAuthCookies(accessToken: string | null, userId?: string | null) {
@@ -21,7 +21,6 @@ export function syncAuthCookies(accessToken: string | null, userId?: string | nu
     }
     document.cookie = `${AUTH_SESSION_COOKIE}=true; path=/; max-age=${maxAge}; SameSite=Lax${secure}`;
 
-    // Sync to server route in background so HTTP Set-Cookie is also registered
     try {
       fetch("/api/auth/session", {
         method: "POST",
@@ -38,4 +37,3 @@ export function syncAuthCookies(accessToken: string | null, userId?: string | nu
     } catch {}
   }
 }
-

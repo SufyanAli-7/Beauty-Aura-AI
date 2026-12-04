@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getInsforgeAdmin } from "@/lib/insforge";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { callYouCamMCP } from "@/lib/youcam-client";
 import { getImageDimensions } from "@/lib/image-size";
 import fs from "fs";
@@ -7,13 +7,12 @@ import path from "path";
 
 const BUCKET_NAME = "generated-images";
 const BASE_STORAGE_URL =
-  process.env.NEXT_PUBLIC_INSFORGE_URL ||
-  "https://m5294326.ap-southeast.insforge.app";
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  "https://pktzkovgxrttyjvaasrj.supabase.co";
 
 function getPublicStorageUrl(key: string): string {
-  return `${BASE_STORAGE_URL}/api/storage/buckets/${BUCKET_NAME}/objects/${encodeURIComponent(
-    key
-  )}`;
+  const safeKey = key.split("/").map(encodeURIComponent).join("/");
+  return `${BASE_STORAGE_URL}/storage/v1/object/public/${BUCKET_NAME}/${safeKey}`;
 }
 
 interface ResolvedImage {
@@ -32,7 +31,7 @@ async function resolveToPublicUrl(
   input: string,
   userId: string,
   prefix: string,
-  admin: ReturnType<typeof getInsforgeAdmin>
+  admin: ReturnType<typeof getSupabaseAdmin>
 ): Promise<ResolvedImage> {
   // 1. If base64 data URI (user uploaded photo)
   if (input.startsWith("data:image")) {
@@ -48,7 +47,7 @@ async function resolveToPublicUrl(
       const blob = new Blob([buffer], { type: mimeType });
       const { error: uploadErr } = await admin.storage
         .from(BUCKET_NAME)
-        .upload(key, blob);
+        .upload(key, blob, { contentType: mimeType, upsert: true });
 
       if (uploadErr) {
         console.error("Failed to upload base64 image to storage:", uploadErr);
@@ -84,7 +83,7 @@ async function resolveToPublicUrl(
         const blob = new Blob([fileBuffer], { type: mimeType });
 
         // Upload to bucket so YouCam can fetch it
-        await admin.storage.from(BUCKET_NAME).upload(cleanKey, blob);
+        await admin.storage.from(BUCKET_NAME).upload(cleanKey, blob, { contentType: mimeType, upsert: true });
         return {
           url: getPublicStorageUrl(cleanKey),
           width: dims.width,
@@ -127,7 +126,7 @@ async function resolveToPublicUrl(
 
 export async function POST(req: NextRequest) {
   try {
-    const admin = getInsforgeAdmin();
+    const admin = getSupabaseAdmin();
     const body = await req.json();
     const { toolId, srcImage, settings, userId } = body;
 
@@ -145,7 +144,7 @@ export async function POST(req: NextRequest) {
     let userRecord: any = null;
 
     if (userId && isUUID.test(userId)) {
-      const { data, error: userError } = await admin.database
+      const { data, error: userError } = await admin
         .from("users")
         .select("id, credits, email, name")
         .eq("id", userId)
@@ -159,7 +158,7 @@ export async function POST(req: NextRequest) {
 
     if (!userRecord) {
       // Fallback to active user with sufficient credits in database so preview/demo works seamlessly
-      const { data: fallbackUser } = await admin.database
+      const { data: fallbackUser } = await admin
         .from("users")
         .select("id, credits, email, name")
         .gte("credits", REQUIRED_CREDITS)
@@ -171,7 +170,7 @@ export async function POST(req: NextRequest) {
         userRecord = fallbackUser;
         targetUserId = fallbackUser.id;
       } else {
-        const { data: anyUser } = await admin.database
+        const { data: anyUser } = await admin
           .from("users")
           .select("id, credits, email, name")
           .order("created_at", { ascending: false })
@@ -375,7 +374,7 @@ export async function POST(req: NextRequest) {
           mainStorageKey = `transformations/${targetUserId}/${Date.now()}-skin-face-${toolId}.jpg`;
           const imageBlob = new Blob([imageArrayBuffer], { type: "image/jpeg" });
 
-          await admin.storage.from(BUCKET_NAME).upload(mainStorageKey, imageBlob);
+          await admin.storage.from(BUCKET_NAME).upload(mainStorageKey, imageBlob, { contentType: "image/jpeg", upsert: true });
           finalImageUrl = getPublicStorageUrl(mainStorageKey);
           finalUrls = [finalImageUrl];
         }
@@ -394,7 +393,7 @@ export async function POST(req: NextRequest) {
           if (res.ok) {
             const buf = await res.arrayBuffer();
             const sKey = `transformations/${targetUserId}/${Date.now()}-skin-face-${toolId}-stage-${i + 1}.jpg`;
-            await admin.storage.from(BUCKET_NAME).upload(sKey, new Blob([buf], { type: "image/jpeg" }));
+            await admin.storage.from(BUCKET_NAME).upload(sKey, new Blob([buf], { type: "image/jpeg" }), { contentType: "image/jpeg", upsert: true });
             cachedUrls.push(getPublicStorageUrl(sKey));
           } else {
             cachedUrls.push(stageUrl);
@@ -416,7 +415,7 @@ export async function POST(req: NextRequest) {
 
     // 6. Deduct 5 Credits atomically
     const newCredits = Math.max(0, currentCredits - REQUIRED_CREDITS);
-    await admin.database
+    await admin
       .from("users")
       .update({ credits: newCredits, updated_at: new Date().toISOString() })
       .eq("id", targetUserId);
@@ -434,7 +433,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 7. Log Transformation in InsForge Database
-    const { data: transformation, error: dbErr } = await admin.database
+    const { data: transformation, error: dbErr } = await admin
       .from("transformations")
       .insert([
         {

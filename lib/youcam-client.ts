@@ -44,30 +44,44 @@ export async function callYouCamMCP(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    // 1. Initialize MCP session
-    const initResponse = await fetch(targetUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${YOUCAM_API_KEY}`,
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
+    // 1. Initialize MCP session (with 1 automatic retry on transient 502/503/504)
+    const initPayload = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2024-11-05",
+        capabilities: {},
+        clientInfo: { name: "BeautyAura-App", version: "1.0.0" },
       },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2024-11-05",
-          capabilities: {},
-          clientInfo: { name: "BeautyAura-App", version: "1.0.0" },
-        },
-      }),
-      signal: controller.signal,
     });
 
-    if (!initResponse.ok) {
-      const errText = await initResponse.text();
-      throw new Error(`MCP initialize failed (${initResponse.status}): ${errText}`);
+    let initResponse: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      initResponse = await fetch(targetUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${YOUCAM_API_KEY}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+        },
+        body: initPayload,
+        signal: controller.signal,
+      });
+
+      if (initResponse.ok || ![502, 503, 504].includes(initResponse.status) || attempt === 1) {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+
+    if (!initResponse || !initResponse.ok) {
+      const status = initResponse?.status ?? 502;
+      const errText = initResponse ? await initResponse.text() : "No response";
+      const cleanErr = errText.includes("<html")
+        ? `YouCam AI server is temporarily unavailable (${status} Bad Gateway). Please try again in a moment.`
+        : errText;
+      throw new Error(`MCP initialize failed (${status}): ${cleanErr}`);
     }
 
     const sessionId = initResponse.headers.get("mcp-session-id");

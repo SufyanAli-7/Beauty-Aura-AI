@@ -28,9 +28,8 @@ function ResetPasswordContent() {
   const { user, loading, sendResetPasswordEmail, exchangeResetPasswordToken, resetPassword } = useAuth();
 
   // URL query parameters from magic link / redirects
-  const urlToken = searchParams.get("token") || "";
-  const insforgeStatus = searchParams.get("insforge_status");
-  const insforgeError = searchParams.get("insforge_error");
+  const urlToken = searchParams.get("token") || searchParams.get("code") || "";
+  const urlError = searchParams.get("error_description") || searchParams.get("error");
   const queryEmail = searchParams.get("email") || "";
 
   // If already authenticated, redirect to dashboard
@@ -54,7 +53,7 @@ function ResetPasswordContent() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSuccess, setIsSuccess] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(
-    insforgeStatus === "error" ? insforgeError || "This password reset link has expired or is invalid." : null
+    urlError ? decodeURIComponent(urlError) : null
   );
 
   const [resendCooldown, setResendCooldown] = useState<number>(0);
@@ -66,10 +65,10 @@ function ResetPasswordContent() {
   useEffect(() => {
     if (urlToken) setToken(urlToken);
     if (queryEmail) setEmail(queryEmail);
-    if (insforgeStatus === "error") {
-      setErrorMessage(insforgeError || "This password reset link has expired or is invalid.");
+    if (urlError) {
+      setErrorMessage(decodeURIComponent(urlError));
     }
-  }, [urlToken, queryEmail, insforgeStatus, insforgeError]);
+  }, [urlToken, queryEmail, urlError]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -225,7 +224,7 @@ function ResetPasswordContent() {
               <AlertCircle className="h-4 w-4 shrink-0 text-red-500 mt-0.5" />
               <div className="flex-1">
                 <div>{errorMessage}</div>
-                {insforgeStatus === "error" && (
+                {Boolean(urlError) && (
                   <Link
                     href="/forgot-password"
                     className="mt-2 inline-block font-semibold text-[#FF5500] hover:underline"

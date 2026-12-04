@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { insforge } from "@/lib/insforge";
+import { supabase } from "@/lib/supabase";
 import { syncAuthCookies } from "@/lib/auth-cookies";
 
 /**
@@ -51,7 +51,7 @@ export interface AuthContextType {
   resendVerification: (email: string) => Promise<{ data?: any; error?: any }>;
   sendResetPasswordEmail: (email: string) => Promise<{ data?: any; error?: any }>;
   exchangeResetPasswordToken: (email: string, code: string) => Promise<{ data?: any; error?: any }>;
-  resetPassword: (newPassword: string, otp: string) => Promise<{ data?: any; error?: any }>;
+  resetPassword: (newPassword: string, otp?: string) => Promise<{ data?: any; error?: any }>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -77,39 +77,38 @@ const AuthContext = createContext<AuthContextType>({
 });
 
 /**
- * Ensures user information is saved in public.users table in InsForge database.
+ * Ensures user information is saved in public.users table in Supabase database.
  * Assigns 50 free credits to new users upon signup.
  */
 export async function syncUserToDatabase(
-  user: { id: string; email?: string | null; name?: string | null; profile?: any },
+  user: { id: string; email?: string | null; user_metadata?: any; name?: string | null },
   fallbackName?: string
 ): Promise<UserProfile | null> {
   if (!user || !user.id) return null;
 
   try {
+    const meta = user.user_metadata || {};
     const displayName =
       user.name ||
-      user.profile?.name ||
-      user.profile?.full_name ||
+      meta.name ||
+      meta.full_name ||
       fallbackName ||
       (user.email ? user.email.split("@")[0] : "") ||
       "Beauty Creator";
 
     const avatarUrl =
-      user.profile?.avatar_url ||
-      user.profile?.picture ||
+      meta.avatar_url ||
+      meta.picture ||
       "";
 
-    // 1. Check if user already exists
-    const { data: existingUser } = await insforge.database
+    const { data: existingUser } = await supabase
       .from("users")
       .select("*")
       .eq("id", user.id)
       .maybeSingle();
 
     if (existingUser) {
-      // If credits or name needs update
-      let updates: any = {};
+      const updates: Record<string, any> = {};
       if (!existingUser.name && displayName) {
         updates.name = displayName;
       }
@@ -127,7 +126,7 @@ export async function syncUserToDatabase(
       }
 
       if (Object.keys(updates).length > 0) {
-        const { data: updated } = await insforge.database
+        const { data: updated } = await supabase
           .from("users")
           .update(updates)
           .eq("id", user.id)
@@ -138,8 +137,7 @@ export async function syncUserToDatabase(
       return existingUser;
     }
 
-    // 2. Insert new user into public.users with 50 default credits
-    const { data: inserted, error: insertErr } = await insforge.database
+    const { data: inserted, error: insertErr } = await supabase
       .from("users")
       .insert([
         {
@@ -157,8 +155,7 @@ export async function syncUserToDatabase(
 
     if (insertErr) {
       console.warn("User insert notice (handled by DB trigger or concurrent sync):", insertErr.message);
-      // Re-query in case DB trigger inserted first
-      const { data: rechecked } = await insforge.database
+      const { data: rechecked } = await supabase
         .from("users")
         .select("*")
         .eq("id", user.id)
@@ -201,21 +198,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return credits;
   }, [user?.id, credits, setCredits]);
 
-  // Hydrate user from current session
   const hydrateAuth = useCallback(async () => {
     try {
-      const { data, error } = await insforge.auth.getCurrentUser();
-      if (error || !data?.user) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const session = sessionData?.session;
+
+      if (!session?.user) {
         setUser(null);
         setProfile(null);
         setCreditsState(50);
         syncAuthCookies(null, null);
       } else {
-        setUser(data.user);
-        const token = (insforge.auth as any)?.tokenManager?.getAccessToken?.() || null;
-        syncAuthCookies(token, data.user.id);
-        // Sync & fetch user profile from public.users table
-        const userProfile = await syncUserToDatabase(data.user);
+        setUser(session.user);
+        syncAuthCookies(session.access_token || null, session.user.id);
+        const userProfile = await syncUserToDatabase(session.user);
         setProfile(userProfile);
         if (userProfile?.credits != null) {
           setCreditsState(userProfile.credits);
@@ -232,14 +228,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Proactively ensure active session has a valid, non-expired JWT access token
   const ensureValidSession = useCallback(async (): Promise<boolean> => {
     try {
-      const currentToken = (insforge.auth as any)?.tokenManager?.getAccessToken?.() || null;
+      const { data: sessionData } = await supabase.auth.getSession();
+      const currentToken = sessionData?.session?.access_token || null;
       if (!currentToken || isJwtExpiringSoon(currentToken, 300)) {
-        const { data, error } = await insforge.auth.refreshSession();
-        if (!error && data?.accessToken) {
-          syncAuthCookies(data.accessToken, data.user?.id || user?.id);
+        const { data, error } = await supabase.auth.refreshSession();
+        if (!error && data?.session?.access_token) {
+          syncAuthCookies(data.session.access_token, data.session.user?.id || user?.id);
           return true;
         }
       }
@@ -253,28 +249,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
-    async function init() {
+    void hydrateAuth();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (cancelled) return;
-      await hydrateAuth();
-    }
-
-    void init();
-
-    // 1. Subscribe to auth state changes from InsForge SDK
-    const unsubscribe = insforge.auth.onAuthStateChange(async () => {
-      if (!cancelled) {
-        await hydrateAuth();
+      if (!session?.user) {
+        setUser(null);
+        setProfile(null);
+        setCreditsState(50);
+        syncAuthCookies(null, null);
+        setLoading(false);
+      } else {
+        setUser(session.user);
+        syncAuthCookies(session.access_token || null, session.user.id);
+        const userProfile = await syncUserToDatabase(session.user);
+        if (!cancelled) {
+          setProfile(userProfile);
+          if (userProfile?.credits != null) {
+            setCreditsState(userProfile.credits);
+          }
+          setLoading(false);
+        }
       }
     });
 
-    // 2. Periodic background token refresh check every 5 minutes
     const refreshInterval = setInterval(() => {
       if (!cancelled && typeof window !== "undefined") {
         void ensureValidSession();
       }
     }, 5 * 60 * 1000);
 
-    // 3. Proactively refresh token whenever user switches back to tab or computer wakes from sleep
     const handleWakeup = () => {
       if (!cancelled && typeof document !== "undefined" && document.visibilityState === "visible") {
         void ensureValidSession();
@@ -289,22 +293,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       clearInterval(refreshInterval);
       window.removeEventListener("focus", handleWakeup);
       document.removeEventListener("visibilitychange", handleWakeup);
-      if (typeof unsubscribe === "function") {
-        unsubscribe();
-      }
+      authListener?.subscription?.unsubscribe();
     };
   }, [hydrateAuth, ensureValidSession]);
 
-  // Sign In with Email & Password
   const signInWithEmail = async (email: string, password: string) => {
-    const res = await insforge.auth.signInWithPassword({
+    const res = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
     if (res.data?.user) {
       setUser(res.data.user);
-      syncAuthCookies(res.data.accessToken || null, res.data.user.id);
+      syncAuthCookies(res.data.session?.access_token || null, res.data.user.id);
       const userProfile = await syncUserToDatabase(res.data.user);
       setProfile(userProfile);
       if (userProfile?.credits != null) {
@@ -315,92 +316,97 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res;
   };
 
-  // Sign Up with Email, Password & Name
   const signUpWithEmail = async (email: string, password: string, name: string) => {
     const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-    const res = await insforge.auth.signUp({
+    const res = await supabase.auth.signUp({
       email,
       password,
-      name,
-      redirectTo: `${origin}/sign-in`,
+      options: {
+        data: { name, full_name: name },
+        emailRedirectTo: `${origin}/auth/callback`,
+      },
     });
 
-    if (res.data?.user && !res.data?.requireEmailVerification) {
+    const requireEmailVerification = Boolean(res.data?.user && !res.data?.session);
+
+    if (res.data?.user && res.data?.session) {
       setUser(res.data.user);
-      syncAuthCookies(res.data.accessToken || null, res.data.user.id);
+      syncAuthCookies(res.data.session.access_token || null, res.data.user.id);
       const userProfile = await syncUserToDatabase(res.data.user, name);
       setProfile(userProfile);
-      setCreditsState(50);
+      setCreditsState(userProfile?.credits ?? 50);
     }
 
-    return res;
+    return {
+      data: res.data ? { ...res.data, requireEmailVerification } : undefined,
+      error: res.error,
+    };
   };
 
-  // Verify Email OTP Code
   const verifyEmailOtp = async (email: string, otp: string, name?: string) => {
-    const res = await insforge.auth.verifyEmail({
+    const res = await supabase.auth.verifyOtp({
       email,
-      otp,
+      token: otp,
+      type: "signup",
     });
 
     if (res.data?.user) {
       setUser(res.data.user);
-      syncAuthCookies(res.data.accessToken || null, res.data.user.id);
+      syncAuthCookies(res.data.session?.access_token || null, res.data.user.id);
       const userProfile = await syncUserToDatabase(res.data.user, name);
       setProfile(userProfile);
-      setCreditsState(50);
+      setCreditsState(userProfile?.credits ?? 50);
     }
 
     return res;
   };
 
-  // Resend verification email
   const resendVerification = async (email: string) => {
     const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-    return insforge.auth.resendVerificationEmail({
+    return supabase.auth.resend({
+      type: "signup",
       email,
-      redirectTo: `${origin}/sign-in`,
+      options: {
+        emailRedirectTo: `${origin}/auth/callback`,
+      },
     });
   };
 
-  // Send Reset Password Email
   const sendResetPasswordEmail = async (email: string) => {
     const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-    return insforge.auth.sendResetPasswordEmail({
-      email,
-      redirectTo: `${origin}/reset-password`,
+    return supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${origin}/auth/callback?next=/reset-password`,
     });
   };
 
-  // Exchange 6-digit OTP code for reset token
   const exchangeResetPasswordToken = async (email: string, code: string) => {
-    return insforge.auth.exchangeResetPasswordToken({
+    return supabase.auth.verifyOtp({
       email,
-      code,
+      token: code,
+      type: "recovery",
     });
   };
 
-  // Reset password with token
-  const resetPassword = async (newPassword: string, otp: string) => {
-    return insforge.auth.resetPassword({
-      newPassword,
-      otp,
+  const resetPassword = async (newPassword: string) => {
+    return supabase.auth.updateUser({
+      password: newPassword,
     });
   };
 
-  // Google OAuth Sign In
   const signInWithGoogle = async () => {
     const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
-    await insforge.auth.signInWithOAuth("google", {
-      redirectTo: `${origin}/auth/callback`,
-      additionalParams: { prompt: "select_account" },
+    await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${origin}/auth/callback`,
+        queryParams: { prompt: "select_account" },
+      },
     });
   };
 
-  // Sign Out
   const signOut = async () => {
     try {
-      await insforge.auth.signOut();
+      await supabase.auth.signOut();
     } finally {
       syncAuthCookies(null, null);
       setUser(null);

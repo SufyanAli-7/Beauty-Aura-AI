@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { insforge } from "@/lib/insforge";
+import { supabase } from "@/lib/supabase";
 import { syncUserToDatabase } from "@/lib/auth-context";
 import { syncAuthCookies } from "@/lib/auth-cookies";
 import { CoolLoader } from "@/components/ui/cool-loader";
@@ -20,8 +20,10 @@ function CallbackContent() {
 
     async function handleAuth() {
       try {
-        const code = searchParams.get("insforge_code");
-        const oauthError = searchParams.get("error") || searchParams.get("insforge_error");
+        const code = searchParams.get("code");
+        const oauthError =
+          searchParams.get("error_description") ||
+          searchParams.get("error");
 
         if (oauthError) {
           setError(decodeURIComponent(oauthError));
@@ -29,29 +31,24 @@ function CallbackContent() {
         }
 
         if (code) {
-          try {
-            await insforge.auth.exchangeOAuthCode(code);
-          } catch (exchangeErr: any) {
-            console.warn("OAuth exchange note:", exchangeErr?.message);
+          const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
+          if (exchangeErr) {
+            console.warn("OAuth exchange note:", exchangeErr.message);
           }
         }
 
-        // Fetch authenticated user
-        const { data, error: userError } = await insforge.auth.getCurrentUser();
-        if (userError || !data?.user) {
-          throw new Error(userError?.message || "Failed to retrieve your signed-in session.");
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        const sessionUser = sessionData?.session?.user;
+        if (sessionError || !sessionUser) {
+          throw new Error(sessionError?.message || "Failed to retrieve your signed-in session.");
         }
 
-        // Sync auth cookies for server and middleware route protection
-        const token = (insforge.auth as any)?.tokenManager?.getAccessToken?.() || null;
-        syncAuthCookies(token, data.user.id);
-
-        // Save user details into public.users in InSForge database
-        await syncUserToDatabase(data.user);
+        syncAuthCookies(sessionData.session?.access_token || null, sessionUser.id);
+        await syncUserToDatabase(sessionUser);
 
         if (active) {
-          const redirectParam = searchParams.get("redirect");
-          const target = redirectParam && redirectParam.startsWith("/") ? redirectParam : "/dashboard";
+          const nextParam = searchParams.get("next") || searchParams.get("redirect");
+          const target = nextParam && nextParam.startsWith("/") ? nextParam : "/dashboard";
           router.replace(target);
         }
       } catch (err: any) {
