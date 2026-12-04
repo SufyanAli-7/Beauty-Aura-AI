@@ -39,8 +39,7 @@ export function proxy(request: NextRequest) {
     pathname === "/sign-up" ||
     pathname === "/login" ||
     pathname === "/register" ||
-    pathname === "/forgot-password" ||
-    pathname === "/reset-password";
+    pathname === "/forgot-password";
 
   if (pathname === "/login") {
     if (isAuthenticated) {

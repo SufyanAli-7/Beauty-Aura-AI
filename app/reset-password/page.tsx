@@ -32,12 +32,7 @@ function ResetPasswordContent() {
   const urlError = searchParams.get("error_description") || searchParams.get("error");
   const queryEmail = searchParams.get("email") || "";
 
-  // If already authenticated, redirect to dashboard
-  useEffect(() => {
-    if (!loading && user) {
-      router.replace("/dashboard");
-    }
-  }, [user, loading, router]);
+  // Recovery session is established via /auth/callback before landing here
 
   // Determine initial mode:
   // If a magic link token is present and valid, direct token mode
@@ -127,53 +122,17 @@ function ResetPasswordContent() {
 
     setIsLoading(true);
     try {
-      let activeOtpToken = token;
-
-      // If we don't have a direct token from email link, exchange code first
-      if (!activeOtpToken) {
-        const cleanEmail = email.trim();
-        const cleanCode = code.trim();
-
-        if (!cleanEmail) {
-          setErrorMessage("Please enter your registered email address.");
-          setIsLoading(false);
-          return;
-        }
-
-        if (cleanCode.length < 6) {
-          setErrorMessage("Please enter the complete 6-digit recovery code.");
-          setIsLoading(false);
-          return;
-        }
-
-        const { data: exchangeData, error: exchangeError } = await exchangeResetPasswordToken(cleanEmail, cleanCode);
-        if (exchangeError) {
-          setErrorMessage(exchangeError.message || "Invalid or expired recovery code. Please try again.");
-          setIsLoading(false);
-          return;
-        }
-
-        if (!exchangeData?.token) {
-          setErrorMessage("Unable to verify reset code. Please request a new code.");
-          setIsLoading(false);
-          return;
-        }
-
-        activeOtpToken = exchangeData.token;
-      }
-
-      // Reset password using the verified token
-      const { error: resetError } = await resetPassword(newPassword, activeOtpToken);
+      const { error: resetError } = await resetPassword(newPassword);
       if (resetError) {
-        setErrorMessage(resetError.message || "Failed to reset password. The link or code may have expired.");
+        setErrorMessage(resetError.message || "Failed to reset password. Your reset link may have expired.");
         setIsLoading(false);
         return;
       }
 
       setIsSuccess(true);
       redirectTimerRef.current = setTimeout(() => {
-        router.push("/sign-in");
-      }, 2500);
+        router.push("/dashboard");
+      }, 2000);
     } catch (err: any) {
       setErrorMessage(err.message || "An unexpected error occurred while resetting password.");
     } finally {
@@ -211,10 +170,10 @@ function ResetPasswordContent() {
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-zinc-600">
               {isSuccess
-                ? "Your password has been successfully updated. Directing you to sign in..."
-                : token
+                ? "Your password has been updated. Redirecting you to your studio..."
+                : user
                 ? "Your reset link has been verified. Enter your new password below."
-                : "Enter your recovery code and set your new account password."}
+                : "Please open the password reset link from your email to continue."}
             </p>
           </div>
 
@@ -245,62 +204,25 @@ function ResetPasswordContent() {
           )}
 
           {!isSuccess ? (
+            loading ? (
+              <div className="mt-8 flex justify-center py-6">
+                <CoolLoader size="md" />
+              </div>
+            ) : !user ? (
+              <div className="mt-6 space-y-4 text-center">
+                <div className="rounded-2xl border border-orange-200 bg-orange-50/80 p-5 text-xs text-zinc-600">
+                  Your password reset session is missing or has expired. Request a fresh link to reset your password.
+                </div>
+                <Link
+                  href="/forgot-password"
+                  className="w-full flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF5500] to-[#FF7A1A] hover:from-[#E64C00] hover:to-[#FF6A00] text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition-all"
+                >
+                  <span>Request Reset Link</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            ) : (
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              {/* If no token in URL, prompt for email and 6-digit code */}
-              {!token && (
-                <>
-                  {/* Email */}
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                      Email address
-                    </label>
-                    <div className="relative">
-                      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400">
-                        <Mail className="h-4 w-4" />
-                      </div>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@example.com"
-                        required
-                        autoComplete="email"
-                        className="block w-full rounded-2xl border border-zinc-200 bg-orange-50/20 pl-10 pr-4 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-[#FF5500] focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  {/* 6-Digit OTP Code */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-semibold text-zinc-700">6-Digit Recovery Code</label>
-                      <button
-                        type="button"
-                        onClick={handleResend}
-                        disabled={!email.trim() || resendCooldown > 0 || isLoading}
-                        className="text-[11px] font-semibold text-[#FF5500] hover:underline disabled:text-zinc-400 disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}
-                      </button>
-                    </div>
-                    <div className="relative">
-                      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400">
-                        <KeyRound className="h-4 w-4" />
-                      </div>
-                      <input
-                        type="text"
-                        maxLength={6}
-                        value={code}
-                        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                        placeholder="123456"
-                        required
-                        autoComplete="one-time-code"
-                        className="block w-full tracking-[0.3em] font-mono font-bold rounded-2xl border border-zinc-200 bg-orange-50/20 pl-10 pr-4 py-2.5 text-base text-zinc-900 placeholder:text-zinc-300 focus:border-[#FF5500] focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 transition-all text-center"
-                      />
-                    </div>
-                  </div>
-                </>
-              )}
 
               {/* New Password */}
               <div>
@@ -360,7 +282,7 @@ function ResetPasswordContent() {
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={isLoading || newPassword.length < 6 || (!token && (code.length < 6 || !email.trim()))}
+                disabled={isLoading || newPassword.length < 6}
                 className="w-full flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF5500] to-[#FF7A1A] hover:from-[#E64C00] hover:to-[#FF6A00] text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition-all cursor-pointer border-0 border-none outline-none ring-0 disabled:opacity-60"
               >
                 {isLoading ? (
@@ -373,6 +295,7 @@ function ResetPasswordContent() {
                 )}
               </button>
             </form>
+            )
           ) : (
             /* Success confirmation */
             <div className="mt-6 text-center space-y-5 animate-in fade-in duration-300">

@@ -277,7 +277,7 @@ function SignUpContent() {
           {resendSuccess && !isSuccess && (
             <div className="mt-4 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-3 text-xs text-emerald-800 animate-in fade-in duration-200">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>A fresh verification code was sent to your inbox.</span>
+              <span>A fresh verification link was sent to your inbox.</span>
             </div>
           )}
 
@@ -415,52 +415,31 @@ function SignUpContent() {
             </div>
           )}
 
-          {/* Step 2: OTP Verification Mode */}
+          {/* Step 2: Email Verification Link Sent */}
           {!isSuccess && isVerificationStep && (
-            <form onSubmit={handleVerifyOtp} autoComplete="off" className="mt-6 space-y-5 animate-in fade-in duration-300">
-              <div className="rounded-2xl border border-orange-200 bg-orange-50/80 p-5 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-sm text-[#FF5500] mb-2">
-                  <KeyRound className="h-6 w-6" />
+            <div className="mt-6 space-y-5 animate-in fade-in duration-300">
+              <div className="rounded-2xl border border-orange-200 bg-orange-50/80 p-6 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-sm text-[#FF5500] mb-3">
+                  <Mail className="h-6 w-6" />
                 </div>
-                <h3 className="text-sm font-bold text-zinc-900">Verification Code Sent</h3>
-                <p className="mt-1 text-xs text-zinc-600">
-                  We sent a 6-digit confirmation code to:
+                <h3 className="text-base font-bold text-zinc-900">Check Your Inbox</h3>
+                <p className="mt-2 text-xs leading-relaxed text-zinc-600">
+                  We sent a verification link to:
                   <br />
                   <strong className="text-zinc-900 text-sm">{email}</strong>
                 </p>
+                <p className="mt-3 text-xs text-zinc-500">
+                  Click the confirmation link in your email to verify your account and launch BeautyAura AI.
+                </p>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5 text-center">
-                  Enter 6-Digit Code
-                </label>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                  placeholder="123456"
-                  required
-                  autoFocus
-                  autoComplete="one-time-code"
-                  className="block w-full text-center tracking-[0.4em] font-mono text-2xl font-bold rounded-2xl border border-zinc-200 bg-orange-50/20 py-3 text-zinc-900 placeholder:text-zinc-300 focus:border-[#FF5500] focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 transition-all"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isVerifyingOtp || otpCode.length < 6}
-                className="w-full flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF5500] to-[#FF7A1A] hover:from-[#E64C00] hover:to-[#FF6A00] text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition-all cursor-pointer border-0 border-none outline-none ring-0 disabled:opacity-60"
+              <Link
+                href="/sign-in"
+                className="w-full flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF5500] to-[#FF7A1A] hover:from-[#E64C00] hover:to-[#FF6A00] text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition-all"
               >
-                {isVerifyingOtp ? (
-                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                ) : (
-                  <>
-                    <span>Verify &amp; Launch Studio</span>
-                    <Sparkles className="h-4 w-4" />
-                  </>
-                )}
-              </button>
+                <span>Go to Sign In</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
 
               <div className="flex items-center justify-between text-xs pt-1">
                 <button
@@ -477,10 +456,10 @@ function SignUpContent() {
                   className="flex items-center gap-1 font-semibold text-[#FF5500] hover:text-[#E64C00] cursor-pointer disabled:text-zinc-400"
                 >
                   <RotateCcw className="h-3 w-3" />
-                  <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}</span>
+                  <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend link"}</span>
                 </button>
               </div>
-            </form>
+            </div>
           )}
 
           {/* Footer Card Navigation */}

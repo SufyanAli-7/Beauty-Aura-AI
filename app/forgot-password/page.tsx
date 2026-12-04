@@ -98,7 +98,7 @@ function ForgotPasswordContent() {
 
       setStep("verify");
       setResendCooldown(60);
-      setResendNotice(`A 6-digit recovery code has been sent to ${cleanEmail}.`);
+      setResendNotice(`A password reset link has been sent to ${cleanEmail}.`);
     } catch (err: any) {
       setErrorMessage(err.message || "An unexpected error occurred while requesting password reset.");
     } finally {
@@ -119,7 +119,7 @@ function ForgotPasswordContent() {
         setErrorMessage(error.message || "Failed to resend recovery code.");
       } else {
         setResendCooldown(60);
-        setResendNotice("A fresh 6-digit recovery code has been dispatched to your email.");
+        setResendNotice("A fresh password reset link has been dispatched to your email.");
       }
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to resend code.");
@@ -214,12 +214,12 @@ function ForgotPasswordContent() {
             </span>
             <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
               {step === "request" && "Forgot Password?"}
-              {step === "verify" && "Reset Password"}
+              {step === "verify" && "Check Your Inbox"}
               {step === "success" && "Password Updated"}
             </h1>
             <p className="mt-2 text-xs sm:text-sm text-zinc-600">
-              {step === "request" && "Enter your registered email address to receive a 6-digit recovery code."}
-              {step === "verify" && `Enter the 6-digit code sent to ${email} and choose a new password.`}
+              {step === "request" && "Enter your registered email address to receive a password reset link."}
+              {step === "verify" && `Click the reset link sent to ${email} to set your new password.`}
               {step === "success" && "Your password has been changed successfully. You can now sign in with your new credentials."}
             </p>
           </div>
@@ -273,7 +273,7 @@ function ForgotPasswordContent() {
                   <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
                 ) : (
                   <>
-                    <span>Send Recovery Code</span>
+                    <span>Send Reset Link</span>
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
@@ -281,11 +281,25 @@ function ForgotPasswordContent() {
             </form>
           )}
 
-          {/* STEP 2: Verify Code & Set New Password */}
+          {/* STEP 2: Reset Link Sent */}
           {step === "verify" && (
-            <form onSubmit={handleResetSubmit} className="mt-6 space-y-4 animate-in fade-in duration-300">
-              {/* Back to Step 1 / Change Email link */}
-              <div className="flex items-center justify-between text-xs text-zinc-500">
+            <div className="mt-6 space-y-5 animate-in fade-in duration-300">
+              <div className="rounded-2xl border border-orange-200 bg-orange-50/80 p-6 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-sm text-[#FF5500] mb-3">
+                  <Mail className="h-6 w-6" />
+                </div>
+                <h3 className="text-base font-bold text-zinc-900">Password Reset Link Sent</h3>
+                <p className="mt-2 text-xs leading-relaxed text-zinc-600">
+                  We sent a secure password reset link to:
+                  <br />
+                  <strong className="text-zinc-900 text-sm">{email}</strong>
+                </p>
+                <p className="mt-3 text-xs text-zinc-500">
+                  Open your email and click the reset link to choose a new password.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between text-xs pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -293,121 +307,22 @@ function ForgotPasswordContent() {
                     setErrorMessage(null);
                     setResendNotice(null);
                   }}
-                  className="inline-flex items-center gap-1 text-[#FF5500] hover:underline font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-800 cursor-pointer"
                 >
                   <ArrowLeft className="h-3 w-3" />
-                  Change email
+                  <span>Change email</span>
                 </button>
-                <span className="truncate max-w-[190px] font-mono text-zinc-600">{email}</span>
-              </div>
-
-              {/* 6-Digit OTP Code */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  6-Digit Recovery Code
-                </label>
-                <div className="relative">
-                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400">
-                    <KeyRound className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                    placeholder="123456"
-                    required
-                    autoFocus
-                    autoComplete="one-time-code"
-                    className="block w-full tracking-[0.3em] font-mono font-bold rounded-2xl border border-zinc-200 bg-orange-50/20 pl-10 pr-4 py-2.5 text-base text-zinc-900 placeholder:text-zinc-300 focus:border-[#FF5500] focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 transition-all text-center"
-                  />
-                </div>
-              </div>
-
-              {/* New Password */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-zinc-700">New Password</label>
-                  <span className="text-[11px] text-zinc-400">Min. 6 characters</span>
-                </div>
-                <div className="relative">
-                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                    autoComplete="new-password"
-                    className="block w-full rounded-2xl border border-zinc-200 bg-orange-50/20 pl-10 pr-10 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-[#FF5500] focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-zinc-400 hover:text-zinc-600 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Confirm New Password */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">Confirm New Password</label>
-                <div className="relative">
-                  <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                  <input
-                    type={showConfirmPassword ? "text" : "password"}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                    autoComplete="new-password"
-                    className="block w-full rounded-2xl border border-zinc-200 bg-orange-50/20 pl-10 pr-10 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-[#FF5500] focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-zinc-400 hover:text-zinc-600 cursor-pointer"
-                  >
-                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isLoading || code.length < 6 || newPassword.length < 6}
-                className="w-full flex h-11 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF5500] to-[#FF7A1A] hover:from-[#E64C00] hover:to-[#FF6A00] text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition-all cursor-pointer border-0 border-none outline-none ring-0 disabled:opacity-60"
-              >
-                {isLoading ? (
-                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                ) : (
-                  <>
-                    <ShieldCheck className="h-4 w-4" />
-                    <span>Reset Password &amp; Continue</span>
-                  </>
-                )}
-              </button>
-
-              {/* Resend Code Section */}
-              <div className="pt-2 text-center">
                 <button
                   type="button"
                   onClick={handleResendCode}
                   disabled={resendCooldown > 0 || isLoading}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF5500] hover:underline disabled:text-zinc-400 disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+                  className="flex items-center gap-1 font-semibold text-[#FF5500] hover:text-[#E64C00] cursor-pointer disabled:text-zinc-400"
                 >
-                  <RotateCcw className={`h-3 w-3 ${isLoading ? "animate-spin" : ""}`} />
-                  {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Resend code"}
+                  <RotateCcw className="h-3 w-3" />
+                  <span>{resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend reset link"}</span>
                 </button>
               </div>
-            </form>
+            </div>
           )}
 
           {/* STEP 3: Success Screen */}
